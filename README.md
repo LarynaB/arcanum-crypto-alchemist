@@ -1,6 +1,6 @@
 # Arcanum Crypto Alchemist
 
-> **Launch Live App:** **[https://arcanumfleet.tech/alchemist/](https://arcanumfleet.tech/alchemist/)**  
+> **Launch Live App:** **[https://arcanumfleet.tech/alchemist/](https://arcanumfleet.tech/alchemist/)** · **Native Android APK:** **[v1.0.0-seeker](https://github.com/LarynaB/arcanum-crypto-alchemist/releases/tag/v1.0.0-seeker)** · **Demo Video:** **[YouTube](https://youtu.be/Lsgn91xBkMA)**  
 > _Not financial advice. Data may be delayed. Powered by [CoinGecko API](https://www.coingecko.com/en/api)._
 
 **Turn dead NFTs & empty SPL token accounts back into pure SOL — built for Solana Seeker.**
