@@ -1,3 +1,4 @@
+import arcanumLogo from '@/assets/arcanum-logo.png'
 import { ClusterUiSelect } from '@/features/cluster/ui/cluster-ui-select'
 import { WalletUiConnectMenu } from '@/features/wallet/ui/wallet-ui-connect-menu'
 
@@ -15,7 +16,7 @@ export function ShellUiHeader() {
             system preference. Same single file either way — `public/favicon.svg` is still the only
             thing to edit, and its internal colors remain what the browser tab renders.
           */}
-          <span aria-hidden className="app-logo size-6 shrink-0 text-primary" />
+          <img alt="ArcanumFleet" className="size-7 shrink-0 rounded-md object-contain" src={arcanumLogo} />
           <span className="bg-gradient-to-r from-cyan-400 via-emerald-300 to-sky-400 bg-clip-text font-bold tracking-tight text-transparent max-sm:sr-only">
             Arcanum Crypto Alchemist
           </span>
