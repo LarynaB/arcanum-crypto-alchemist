@@ -1,7 +1,18 @@
 import { getCloseAccountInstruction } from '@solana-program/token'
-import { address as toAddress } from '@solana/kit'
+import {
+  address as toAddress,
+  appendTransactionMessageInstructions,
+  createTransactionMessage,
+  getBase64EncodedWireTransaction,
+  getSignatureFromTransaction,
+  pipe,
+  setTransactionMessageFeePayerSigner,
+  setTransactionMessageLifetimeUsingBlockhash,
+  signTransactionMessageWithSigners,
+} from '@solana/kit'
 import { useConnectedWallet } from '@solana/kit-plugin-wallet/react'
-import { useSendTransaction } from '@solana/react'
+import { useWalletAccountTransactionSigner } from '@solana/react'
+import type { UiWalletAccount } from '@wallet-standard/ui'
 import { useEffect, useRef, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -88,17 +99,123 @@ const PRESETS = [
   { label: 'Spam Magnet (toly.sol)', address: '86xCnPeV69n6t3DnyGvkKobf9FdN2H9oiVDdaMpo2MMY' },
 ]
 
+function ReclaimRentPanel({
+  account,
+  batch,
+  onDone,
+}: {
+  account: UiWalletAccount
+  batch: EmptyAccountItem[]
+  onDone: () => void
+}) {
+  const client = useAppClient()
+  const signer = useWalletAccountTransactionSigner(account, client.chain)
+  const [confirmReclaim, setConfirmReclaim] = useState(false)
+  const [reclaiming, setReclaiming] = useState(false)
+  const [reclaimErr, setReclaimErr] = useState('')
+  const [sig, setSig] = useState('')
+
+  const canReclaim = batch.length > 0
+  const batchSol = (batch.length * 0.00203928).toFixed(4)
+
+  async function handleConfirmAndSign() {
+    setConfirmReclaim(false)
+    setReclaiming(true)
+    setReclaimErr('')
+    setSig('')
+    try {
+      const { value: latestBlockhash } = await client.rpc.getLatestBlockhash().send()
+      const ownerAddr = toAddress(account.address)
+      const ixs = batch.map((e) =>
+        getCloseAccountInstruction({
+          account: toAddress(e.account),
+          destination: ownerAddr,
+          owner: ownerAddr,
+        }),
+      )
+      const message = pipe(
+        createTransactionMessage({ version: 0 }),
+        (draft) => setTransactionMessageFeePayerSigner(signer, draft),
+        (draft) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, draft),
+        (draft) => appendTransactionMessageInstructions(ixs, draft),
+      )
+      const signedTx = await signTransactionMessageWithSigners(message)
+      const wireBase64 = getBase64EncodedWireTransaction(signedTx)
+      const resp = await fetch('/api/inquisitor/rpc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'sendTransaction',
+          params: [wireBase64, { encoding: 'base64', skipPreflight: false, preflightCommitment: 'confirmed' }],
+        }),
+      })
+      const json = (await resp.json()) as { result?: string; error?: { message?: string } }
+      if (json.error) {
+        throw new Error(json.error.message || 'RPC sendTransaction failed')
+      }
+      const txSig = json.result || getSignatureFromTransaction(signedTx)
+      setSig(txSig)
+      setTimeout(() => onDone(), 2500)
+    } catch (e) {
+      setReclaimErr(e instanceof Error ? e.message : String(e))
+    } finally {
+      setReclaiming(false)
+    }
+  }
+
+  return (
+    <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="font-semibold text-foreground">1-Tap On-Chain Rent Reclaim (0% Fee · Classic SPL Only)</div>
+          <div className="text-muted-foreground">
+            {canReclaim
+              ? `Ready to close up to ${batch.length} zero-balance accounts owned by your connected wallet (~${batchSol} SOL back).`
+              : 'No empty classic SPL accounts left to close.'}
+          </div>
+        </div>
+        {!confirmReclaim ? (
+          <Button disabled={!canReclaim || reclaiming} size="sm" onClick={() => setConfirmReclaim(true)}>
+            {reclaiming ? 'Signing & sending…' : `Reclaim now (${batch.length})`}
+          </Button>
+        ) : (
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-emerald-400">
+              {batch.length} accounts, ~{batchSol} SOL back
+            </span>
+            <Button disabled={!canReclaim || reclaiming} size="sm" onClick={() => void handleConfirmAndSign()}>
+              Confirm &amp; Sign
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setConfirmReclaim(false)}>
+              Cancel
+            </Button>
+          </div>
+        )}
+      </div>
+      {reclaimErr && <div className="text-destructive">Reclaim error: {reclaimErr}</div>}
+      {sig && (
+        <div className="font-mono text-emerald-400">
+          Sent!{' '}
+          <a
+            className="underline"
+            href={`https://solscan.io/tx/${sig}`}
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            View on Solscan ({sig.slice(0, 8)}…{sig.slice(-6)}) ↗
+          </a>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function AlchemistFeature() {
   const client = useAppClient()
   const connected = useConnectedWallet(client)
   const connectedAddress = connected?.account.address ?? ''
-  const {
-    data: reclaimTx,
-    dispatch: sendReclaimTx,
-    error: reclaimErr,
-    isRunning: reclaiming,
-  } = useSendTransaction(client)
-  const [confirmReclaim, setConfirmReclaim] = useState(false)
   const lastConnectedRef = useRef('')
   const [address, setAddress] = useState(PRESETS[0].address)
   const [loading, setLoading] = useState(false)
@@ -358,80 +475,31 @@ export function AlchemistFeature() {
                 </div>
               </div>
 
-              {(() => {
-                const batch = (data.empty_accounts_batch ?? []).slice(0, 15)
-                const canReclaim = Boolean(connectedAddress && connectedAddress === data.address && batch.length > 0)
-                const batchSol = (batch.length * 0.00203928).toFixed(4)
-                const sig = reclaimTx?.context.signature
-                return (
-                  <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <div className="font-semibold text-foreground">
-                          1-Tap On-Chain Rent Reclaim (0% Fee · Classic SPL Only)
-                        </div>
-                        <div className="text-muted-foreground">
-                          {canReclaim
-                            ? `Ready to close up to ${batch.length} zero-balance accounts owned by your connected wallet (~${batchSol} SOL back).`
-                            : connectedAddress
-                              ? 'Click "Scan my wallet" above to enable on-chain reclaim for your connected wallet.'
-                              : 'Connect your Solana wallet (Seeker / MWA / Privy) and scan it to reclaim rent on-chain.'}
-                        </div>
+              {connected?.account && connectedAddress === data.address ? (
+                <ReclaimRentPanel
+                  account={connected.account}
+                  batch={(data.empty_accounts_batch ?? []).slice(0, 15)}
+                  onDone={() => void runAlchemist(connectedAddress)}
+                />
+              ) : (
+                <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="font-semibold text-foreground">
+                        1-Tap On-Chain Rent Reclaim (0% Fee · Classic SPL Only)
                       </div>
-                      {!confirmReclaim ? (
-                        <Button disabled={!canReclaim || reclaiming} size="sm" onClick={() => setConfirmReclaim(true)}>
-                          {reclaiming ? 'Waiting for wallet…' : `Reclaim now (${batch.length})`}
-                        </Button>
-                      ) : (
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-emerald-400">
-                            {batch.length} accounts, ~{batchSol} SOL back
-                          </span>
-                          <Button
-                            disabled={!canReclaim || reclaiming}
-                            size="sm"
-                            onClick={() => {
-                              setConfirmReclaim(false)
-                              const ownerAddr = toAddress(connectedAddress)
-                              const ixs = batch.map((e) =>
-                                getCloseAccountInstruction({
-                                  account: toAddress(e.account),
-                                  destination: ownerAddr,
-                                  owner: ownerAddr,
-                                }),
-                              )
-                              void sendReclaimTx(ixs)
-                            }}
-                          >
-                            Confirm &amp; Sign
-                          </Button>
-                          <Button size="sm" variant="outline" onClick={() => setConfirmReclaim(false)}>
-                            Cancel
-                          </Button>
-                        </div>
-                      )}
+                      <div className="text-muted-foreground">
+                        {connectedAddress
+                          ? 'Click "Scan my wallet" above to enable on-chain reclaim for your connected wallet.'
+                          : 'Connect your Solana wallet (Seeker / MWA / Privy) and scan it to reclaim rent on-chain.'}
+                      </div>
                     </div>
-                    {Boolean(reclaimErr) && (
-                      <div className="text-destructive">
-                        Reclaim error: {reclaimErr instanceof Error ? reclaimErr.message : String(reclaimErr)}
-                      </div>
-                    )}
-                    {sig && (
-                      <div className="font-mono text-emerald-400">
-                        Confirmed!{' '}
-                        <a
-                          className="underline"
-                          href={`https://solscan.io/tx/${sig}`}
-                          rel="noopener noreferrer"
-                          target="_blank"
-                        >
-                          View on Solscan ({sig.slice(0, 8)}…{sig.slice(-6)}) ↗
-                        </a>
-                      </div>
-                    )}
+                    <Button disabled size="sm">
+                      Reclaim now ({(data.empty_accounts_batch ?? []).slice(0, 15).length})
+                    </Button>
                   </div>
-                )
-              })()}
+                </div>
+              )}
               <div className="mt-3 rounded-lg border bg-muted/30 p-3 text-xs space-y-1.5">
                 <div className="font-semibold text-primary">How to Reclaim &amp; Use Your SOL Rent (0% Fee)</div>
                 <ol className="list-decimal space-y-1 pl-4 text-muted-foreground">
