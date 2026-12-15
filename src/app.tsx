@@ -11,6 +11,19 @@ export function App() {
         <ClusterUiOfflineAlert />
         <AlchemistFeature />
         <WalletFeatureEntry />
+        <footer className="mt-6 border-t pt-4 text-center text-xs text-muted-foreground">
+          Not financial advice. Data may be delayed. Action verdicts are Arcanum Crypto Alchemist calculations, not
+          CoinGecko data. Data powered by{' '}
+          <a
+            className="text-primary underline"
+            href="https://www.coingecko.com/en/api"
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            CoinGecko API
+          </a>
+          .
+        </footer>
       </ShellUiPage>
     </AppProviders>
   )
