@@ -303,6 +303,35 @@ export function AlchemistFeature() {
                   </div>
                 </div>
               </div>
+              <div className="mt-3 rounded-lg border bg-muted/30 p-3 text-xs space-y-1.5">
+                <div className="font-semibold text-primary">How to Reclaim &amp; Use Your SOL Rent (0% Fee)</div>
+                <ol className="list-decimal space-y-1 pl-4 text-muted-foreground">
+                  <li>
+                    <strong className="text-foreground">Why it&apos;s locked:</strong> Every SPL token or NFT you ever
+                    held opens an on-chain account with a <span className="font-mono">~0.00204 SOL</span> rent deposit.
+                    Selling or transferring leaves the empty shell behind.
+                  </li>
+                  <li>
+                    <strong className="text-foreground">How to reclaim safely:</strong> Closing empty accounts via
+                    Solana&apos;s native SPL <span className="font-mono">CloseAccount</span> instruction only closes{' '}
+                    <span className="font-mono">balance = 0</span> shells (active tokens &amp; NFTs are never touched).
+                    You can batch-close directly from your wallet or via{' '}
+                    <a
+                      className="text-primary underline"
+                      href="https://sol-incinerator.com/"
+                      rel="noopener noreferrer"
+                      target="_blank"
+                    >
+                      Sol Incinerator ↗
+                    </a>
+                    .
+                  </li>
+                  <li>
+                    <strong className="text-foreground">Put reclaimed SOL to work:</strong> Stake for native Solana
+                    yield, cover Seeker dApp gas fees, or rotate into liquid Solana assets.
+                  </li>
+                </ol>
+              </div>
             </CardContent>
           </Card>
 
