@@ -45,7 +45,7 @@ export function WalletFeatureAccount({ account }: { account: UiWalletAccount }) 
               {data ? `${formatDecimalFixedPoint(solFormatter, lamportsToSol(data.value))} ◎` : '—'}
             </span>
           )}
-          {error ? (
+          {error && !String(error).includes('8190004') ? (
             <Badge variant="destructive">Could not refresh: {formatError(error, 'unknown reason')}</Badge>
           ) : null}
         </div>
