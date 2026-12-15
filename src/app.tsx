@@ -1,3 +1,4 @@
+import { AlchemistFeature } from '@/features/alchemist/alchemist-feature'
 import { ClusterUiOfflineAlert } from '@/features/cluster/ui/cluster-ui-offline-alert'
 import { AppProviders } from '@/features/core/data-access/app-providers'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
@@ -8,6 +9,7 @@ export function App() {
     <AppProviders>
       <ShellUiPage>
         <ClusterUiOfflineAlert />
+        <AlchemistFeature />
         <WalletFeatureEntry />
       </ShellUiPage>
     </AppProviders>

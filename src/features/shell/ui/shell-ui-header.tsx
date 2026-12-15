@@ -15,8 +15,10 @@ export function ShellUiHeader() {
             system preference. Same single file either way — `public/favicon.svg` is still the only
             thing to edit, and its internal colors remain what the browser tab renders.
           */}
-          <span aria-hidden className="app-logo size-6 shrink-0" />
-          <span className="max-sm:sr-only">Arcanum Seeker Scan</span>
+          <span aria-hidden className="app-logo size-6 shrink-0 text-primary" />
+          <span className="bg-gradient-to-r from-cyan-400 via-emerald-300 to-sky-400 bg-clip-text font-bold tracking-tight text-transparent max-sm:sr-only">
+            Arcanum Crypto Alchemist
+          </span>
         </a>
         <ClusterUiSelect />
         <WalletUiConnectMenu />

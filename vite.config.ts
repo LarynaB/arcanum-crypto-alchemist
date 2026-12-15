@@ -10,4 +10,16 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  server: {
+    proxy: {
+      '/api/xray': {
+        target: 'https://arcanumfleet.tech',
+        changeOrigin: true,
+      },
+      '/api/inquisitor': {
+        target: 'http://127.0.0.1:8035',
+        changeOrigin: true,
+      },
+    },
+  },
 })
