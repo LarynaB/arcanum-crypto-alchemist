@@ -15,7 +15,7 @@ export function ClusterUiOfflineAlert() {
   const cluster = useAppCluster()
   const health = useClusterHealth()
 
-  if (health.status === 'checking' || health.status === 'ok') {
+  if (health.status === 'checking' || health.status === 'ok' || cluster.id !== 'solana:localnet') {
     return null
   }
 
