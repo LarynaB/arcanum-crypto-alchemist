@@ -27,3 +27,7 @@ yarn-error.*
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+__pycache__/
+*.pyc
+*.bak-*
