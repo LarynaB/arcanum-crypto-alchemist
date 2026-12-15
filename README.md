@@ -1,6 +1,7 @@
 # Arcanum Crypto Alchemist
 
-**Live App:** [https://arcanumfleet.tech/alchemist](https://arcanumfleet.tech/alchemist) · Not financial advice. Data may be delayed. Powered by [CoinGecko API](https://www.coingecko.com/en/api).
+> **Launch Live App:** **[https://arcanumfleet.tech/alchemist/](https://arcanumfleet.tech/alchemist/)**  
+> _Not financial advice. Data may be delayed. Powered by [CoinGecko API](https://www.coingecko.com/en/api)._
 
 **Turn dead NFTs & empty SPL token accounts back into pure SOL — built for Solana Seeker.**
 
