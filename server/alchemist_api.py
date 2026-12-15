@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 import httpx
 import uvicorn
 
@@ -395,6 +395,34 @@ async def inquisitor_wallet(address: str) -> Dict[str, Any]:
         "wallet_nfts": wallet_nfts[:25],
         "solana_nft_market": benchmarks,
     }
+
+
+_ALLOWED_RPC_METHODS = {
+    "getLatestBlockhash",
+    "getBalance",
+    "getAccountInfo",
+    "getSignatureStatuses",
+    "sendTransaction",
+    "simulateTransaction",
+    "getEpochInfo",
+    "getSlot",
+    "getVersion",
+    "getGenesisHash",
+    "getMinimumBalanceForRentExemption",
+}
+
+
+@app.post("/api/inquisitor/rpc")
+async def inquisitor_rpc(request: Request) -> Any:
+    """Server-side Solana Mainnet JSON-RPC proxy (keeps RPC credentials off the client)."""
+    body = await request.json()
+    method = str(body.get("method") or "") if isinstance(body, dict) else ""
+    if method not in _ALLOWED_RPC_METHODS:
+        raise HTTPException(status_code=403, detail=f"RPC method not allowed: {method}")
+    rpc_url = _load_rpc_url()
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        r = await client.post(rpc_url, json=body)
+    return r.json()
 
 
 @app.get("/health")

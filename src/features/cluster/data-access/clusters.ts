@@ -41,7 +41,11 @@ const MAINNET: Cluster = {
   explorerParam: '',
   id: 'solana:mainnet',
   label: 'Mainnet',
-  rpcUrl: import.meta.env.VITE_RPC_URL_MAINNET ?? '',
+  rpcUrl:
+    import.meta.env.VITE_RPC_URL_MAINNET ||
+    (typeof window !== 'undefined'
+      ? `${window.location.origin}/api/inquisitor/rpc`
+      : 'https://api.mainnet-beta.solana.com'),
 }
 
 const LOCALNET: Cluster = {
