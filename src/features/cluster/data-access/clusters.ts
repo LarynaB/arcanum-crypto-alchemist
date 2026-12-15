@@ -54,7 +54,7 @@ const LOCALNET: Cluster = {
 /** Every cluster the app can build a client for, offered or not. Lookups resolve against this. */
 const KNOWN_CLUSTERS: readonly Cluster[] = [DEVNET, TESTNET, MAINNET, LOCALNET]
 
-export const DEFAULT_CLUSTER: Cluster = DEVNET
+export const DEFAULT_CLUSTER: Cluster = MAINNET.rpcUrl ? MAINNET : DEVNET
 
 /**
  * The clusters offered in the network picker.

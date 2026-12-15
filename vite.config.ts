@@ -13,10 +13,6 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      '/api/xray': {
-        target: 'https://arcanumfleet.tech',
-        changeOrigin: true,
-      },
       '/api/inquisitor': {
         target: 'http://127.0.0.1:8035',
         changeOrigin: true,

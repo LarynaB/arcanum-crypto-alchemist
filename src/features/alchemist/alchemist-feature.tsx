@@ -1,8 +1,20 @@
+import { getCloseAccountInstruction } from '@solana-program/token'
+import { address as toAddress } from '@solana/kit'
+import { useConnectedWallet } from '@solana/kit-plugin-wallet/react'
+import { useSendTransaction } from '@solana/react'
 import { useEffect, useRef, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { useAppClient } from '@/features/core/data-access/use-app-client'
+
+interface EmptyAccountItem {
+  account: string
+  owner: string
+  mint: string
+  program: string
+}
 
 interface WalletNft {
   mint: string
@@ -56,14 +68,15 @@ interface NftBenchmark {
 interface AlchemistResponse {
   ok: boolean
   error?: string
+  warnings?: string[]
   address?: string
-  sol_price_usd?: number
-  sol_change_24h_pct?: number
+  sol_price_usd?: number | null
+  sol_change_24h_pct?: number | null
   total_spl_accounts?: number
   empty_account_count?: number
   reclaimable_sol?: number
-  reclaimable_usd?: number
-  empty_accounts_batch?: string[]
+  reclaimable_usd?: number | null
+  empty_accounts_batch?: EmptyAccountItem[]
   wallet_nft_count?: number
   collection_count?: number
   collections?: NftCollection[]
@@ -76,6 +89,17 @@ const PRESETS = [
 ]
 
 export function AlchemistFeature() {
+  const client = useAppClient()
+  const connected = useConnectedWallet(client)
+  const connectedAddress = connected?.account.address ?? ''
+  const {
+    data: reclaimTx,
+    dispatch: sendReclaimTx,
+    error: reclaimErr,
+    isRunning: reclaiming,
+  } = useSendTransaction(client)
+  const [confirmReclaim, setConfirmReclaim] = useState(false)
+  const lastConnectedRef = useRef('')
   const [address, setAddress] = useState(PRESETS[0].address)
   const [loading, setLoading] = useState(false)
   const [data, setData] = useState<AlchemistResponse | null>(null)
@@ -183,6 +207,15 @@ export function AlchemistFeature() {
     return () => stopCamera()
   }, [])
 
+  useEffect(() => {
+    if (connectedAddress && connectedAddress !== lastConnectedRef.current) {
+      lastConnectedRef.current = connectedAddress
+      setAddress(connectedAddress)
+      void runAlchemist(connectedAddress)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connectedAddress])
+
   const burnCount = Object.values(triage).filter((v) => v === 'BURN').length
   const sellCount = Object.values(triage).filter((v) => v === 'SELL').length
   const keepCount = Object.values(triage).filter((v) => v === 'KEEP').length
@@ -237,6 +270,18 @@ export function AlchemistFeature() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {connectedAddress && (
+              <Button
+                size="sm"
+                variant="default"
+                onClick={() => {
+                  setAddress(connectedAddress)
+                  void runAlchemist(connectedAddress)
+                }}
+              >
+                Scan my wallet ({connectedAddress.slice(0, 4)}…{connectedAddress.slice(-4)})
+              </Button>
+            )}
             <span className="text-xs text-muted-foreground">Try live:</span>
             {PRESETS.map((p) => (
               <Button
@@ -269,6 +314,11 @@ export function AlchemistFeature() {
 
       {data?.ok && (
         <>
+          {(data.warnings?.length ?? 0) > 0 && (
+            <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-300">
+              <strong>Live data notice:</strong> {data.warnings?.join(' · ')}
+            </div>
+          )}
           <Card>
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -279,7 +329,9 @@ export function AlchemistFeature() {
                     SOL per account directly to your wallet.
                   </CardDescription>
                 </div>
-                <Badge variant="secondary">SOL ${data.sol_price_usd?.toFixed(2)}</Badge>
+                <Badge variant="secondary">
+                  {data.sol_price_usd != null ? `SOL $${data.sol_price_usd.toFixed(2)}` : 'SOL price unavailable'}
+                </Badge>
               </div>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -290,7 +342,9 @@ export function AlchemistFeature() {
                 </div>
                 <div className="rounded-lg border p-3">
                   <div className="text-[11px] uppercase text-muted-foreground">Live USD Value</div>
-                  <div className="font-mono text-lg font-bold">${data.reclaimable_usd?.toFixed(2)}</div>
+                  <div className="font-mono text-lg font-bold">
+                    {data.reclaimable_usd != null ? `$${data.reclaimable_usd.toFixed(2)}` : 'Unavailable'}
+                  </div>
                 </div>
                 <div className="rounded-lg border p-3">
                   <div className="text-[11px] uppercase text-muted-foreground">Empty Accounts</div>
@@ -303,6 +357,81 @@ export function AlchemistFeature() {
                   </div>
                 </div>
               </div>
+
+              {(() => {
+                const batch = (data.empty_accounts_batch ?? []).slice(0, 15)
+                const canReclaim = Boolean(connectedAddress && connectedAddress === data.address && batch.length > 0)
+                const batchSol = (batch.length * 0.00203928).toFixed(4)
+                const sig = reclaimTx?.context.signature
+                return (
+                  <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="font-semibold text-foreground">
+                          1-Tap On-Chain Rent Reclaim (0% Fee · Classic SPL Only)
+                        </div>
+                        <div className="text-muted-foreground">
+                          {canReclaim
+                            ? `Ready to close up to ${batch.length} zero-balance accounts owned by your connected wallet (~${batchSol} SOL back).`
+                            : connectedAddress
+                              ? 'Click "Scan my wallet" above to enable on-chain reclaim for your connected wallet.'
+                              : 'Connect your Solana wallet (Seeker / MWA / Privy) and scan it to reclaim rent on-chain.'}
+                        </div>
+                      </div>
+                      {!confirmReclaim ? (
+                        <Button disabled={!canReclaim || reclaiming} size="sm" onClick={() => setConfirmReclaim(true)}>
+                          {reclaiming ? 'Waiting for wallet…' : `Reclaim now (${batch.length})`}
+                        </Button>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-emerald-400">
+                            {batch.length} accounts, ~{batchSol} SOL back
+                          </span>
+                          <Button
+                            disabled={!canReclaim || reclaiming}
+                            size="sm"
+                            onClick={() => {
+                              setConfirmReclaim(false)
+                              const ownerAddr = toAddress(connectedAddress)
+                              const ixs = batch.map((e) =>
+                                getCloseAccountInstruction({
+                                  account: toAddress(e.account),
+                                  destination: ownerAddr,
+                                  owner: ownerAddr,
+                                }),
+                              )
+                              void sendReclaimTx(ixs)
+                            }}
+                          >
+                            Confirm &amp; Sign
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={() => setConfirmReclaim(false)}>
+                            Cancel
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                    {Boolean(reclaimErr) && (
+                      <div className="text-destructive">
+                        Reclaim error: {reclaimErr instanceof Error ? reclaimErr.message : String(reclaimErr)}
+                      </div>
+                    )}
+                    {sig && (
+                      <div className="font-mono text-emerald-400">
+                        Confirmed!{' '}
+                        <a
+                          className="underline"
+                          href={`https://solscan.io/tx/${sig}`}
+                          rel="noopener noreferrer"
+                          target="_blank"
+                        >
+                          View on Solscan ({sig.slice(0, 8)}…{sig.slice(-6)}) ↗
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                )
+              })()}
               <div className="mt-3 rounded-lg border bg-muted/30 p-3 text-xs space-y-1.5">
                 <div className="font-semibold text-primary">How to Reclaim &amp; Use Your SOL Rent (0% Fee)</div>
                 <ol className="list-decimal space-y-1 pl-4 text-muted-foreground">

@@ -47,7 +47,7 @@ def _load_env_var(names: Tuple[str, ...]) -> str:
 
 
 def _load_cg_cred() -> str:
-    return _load_env_var(("COINGECKO_ANALYSTPLAN_KEY", "COINGECKO_API_KEY"))
+    return _load_env_var(("COINGECKO_PRO_API_KEY", "COINGECKO_ANALYSTPLAN_KEY", "COINGECKO_API_KEY"))
 
 
 def _load_rpc_url() -> str:
@@ -78,11 +78,27 @@ def classify_nft_action(floor_sol: float, chg_24h_pct: float, vol_24h_sol: float
     return "WATCH", "Thin volume — monitor floor liquidity before listing."
 
 
-async def _fetch_sol_price(client: httpx.AsyncClient, headers: Dict[str, str]) -> Tuple[float, float]:
+def filter_empty_classic_accounts(accts: List[Dict[str, Any]], scanned_owner: str) -> List[Dict[str, str]]:
+    """Return only classic SPL Token accounts with amount == 0 and owner == scanned_owner."""
+    out: List[Dict[str, str]] = []
+    for a in accts:
+        pubkey = str(a.get("pubkey") or "")
+        acct = a.get("account") or {}
+        prog = str(acct.get("owner") or SPL_TOKEN_PROGRAM)
+        info = ((acct.get("data") or {}).get("parsed") or {}).get("info") or {}
+        raw_amt = int((info.get("tokenAmount") or {}).get("amount") or 0)
+        owner = str(info.get("owner") or "")
+        mint = str(info.get("mint") or "")
+        if raw_amt == 0 and pubkey and owner == scanned_owner and prog == SPL_TOKEN_PROGRAM:
+            out.append({"account": pubkey, "owner": owner, "mint": mint, "program": prog})
+    return out
+
+
+async def _fetch_sol_price(client: httpx.AsyncClient, headers: Dict[str, str]) -> Tuple[float, float, Optional[str]]:
     now = time.monotonic()
     hit = _CACHE.get("sol_price")
     if hit and (now - hit[0]) < 60.0:
-        return hit[1]
+        return (hit[1][0], hit[1][1], None)
     try:
         r = await client.get(f"{PRO_API_ROOT}/simple/price?ids=solana&vs_currencies=usd&include_24hr_change=true", headers=headers)
         if r.status_code == 200:
@@ -90,23 +106,26 @@ async def _fetch_sol_price(client: httpx.AsyncClient, headers: Dict[str, str]) -
             res = (_safe_float(sol.get("usd"), 0.0), round(_safe_float(sol.get("usd_24h_change"), 0.0), 2))
             if res[0] > 0:
                 _CACHE["sol_price"] = (now, res)
-                return res
+                return (res[0], res[1], None)
+        return (0.0, 0.0, f"SOL price unavailable from CoinGecko (HTTP {r.status_code})")
     except Exception:
-        pass
-    return (0.0, 0.0)
+        return (0.0, 0.0, "SOL price unavailable from CoinGecko (network error)")
 
 
-async def _fetch_solana_nft_benchmarks(client: httpx.AsyncClient, headers: Dict[str, str]) -> List[Dict[str, Any]]:
+async def _fetch_solana_nft_benchmarks(client: httpx.AsyncClient, headers: Dict[str, str]) -> Tuple[List[Dict[str, Any]], Optional[str]]:
     now = time.monotonic()
     hit = _CACHE.get("nft_bench")
     if hit and (now - hit[0]) < 600.0:
-        return hit[1]
-    r_list = await client.get(
-        f"{PRO_API_ROOT}/nfts/list?asset_platform_id=solana&order=h24_volume_native_desc&per_page=10&page=1",
-        headers=headers,
-    )
+        return (hit[1], None)
+    try:
+        r_list = await client.get(
+            f"{PRO_API_ROOT}/nfts/list?asset_platform_id=solana&order=h24_volume_native_desc&per_page=10&page=1",
+            headers=headers,
+        )
+    except Exception:
+        return ([], "Solana NFT Market Radar unavailable from CoinGecko (network error)")
     if r_list.status_code != 200:
-        return []
+        return ([], f"Solana NFT Market Radar unavailable from CoinGecko (HTTP {r_list.status_code})")
     raw_list = r_list.json() or []
     sem = asyncio.Semaphore(4)
 
@@ -156,7 +175,8 @@ async def _fetch_solana_nft_benchmarks(client: httpx.AsyncClient, headers: Dict[
     rows = [x for x in await asyncio.gather(*[_one(it) for it in raw_list[:8]]) if x]
     if rows:
         _CACHE["nft_bench"] = (now, rows)
-    return rows
+        return (rows, None)
+    return ([], "Solana NFT Market Radar returned no collections from CoinGecko")
 
 
 @app.get("/api/inquisitor/wallet/{address}")
@@ -183,21 +203,21 @@ async def inquisitor_wallet(address: str) -> Dict[str, Any]:
             "method": "getAssetsByOwner",
             "params": {"ownerAddress": clean, "page": 1, "limit": 200},
         }
-        (sol_usd, sol_chg), benchmarks, rpc_resp, das_resp = await asyncio.gather(
+        (sol_usd, sol_chg, sol_warn), (benchmarks, bench_warn), rpc_resp, das_resp = await asyncio.gather(
             _fetch_sol_price(client, headers),
             _fetch_solana_nft_benchmarks(client, headers),
             client.post(rpc_url, json=rpc_payload),
             client.post(rpc_url, json=das_payload),
         )
 
+    warnings: List[str] = []
+    if sol_warn:
+        warnings.append(sol_warn)
+    if bench_warn:
+        warnings.append(bench_warn)
+
     accts = ((rpc_resp.json() or {}).get("result") or {}).get("value") or [] if rpc_resp.status_code == 200 else []
-    empty_accounts: List[str] = []
-    for a in accts:
-        pubkey = str(a.get("pubkey") or "")
-        info = ((a.get("account") or {}).get("data") or {}).get("parsed", {}).get("info") or {}
-        raw_amt = int((info.get("tokenAmount") or {}).get("amount") or 0)
-        if raw_amt == 0 and pubkey:
-            empty_accounts.append(pubkey)
+    empty_accounts = filter_empty_classic_accounts(accts, clean)
 
     # Parse DAS NFTs/cNFTs with artwork thumbnails, value, utility, rarity & collection grouping
     das_items = ((das_resp.json() or {}).get("result") or {}).get("items") or [] if das_resp.status_code == 200 else []
@@ -354,20 +374,21 @@ async def inquisitor_wallet(address: str) -> Dict[str, Any]:
 
     collections = sorted(col_map.values(), key=lambda c: (c["is_spam"], -c["count"]))
     reclaim_sol = round(len(empty_accounts) * RENT_PER_SPL_ACCOUNT_SOL, 4)
-    reclaim_usd = round(reclaim_sol * sol_usd, 2) if sol_usd > 0 else 0.0
+    reclaim_usd: Optional[float] = round(reclaim_sol * sol_usd, 2) if sol_usd > 0 else None
     return {
         "ok": True,
+        "warnings": warnings,
         "attribution": "Data powered by CoinGecko API",
         "computed_note": "Action verdicts (BURN / SELL / TRADE / STAKE / HOLD) are Arcanum Crypto Alchemist calculations, not CoinGecko data.",
         "scanned_at": _utc_now(),
         "address": clean,
-        "sol_price_usd": round(sol_usd, 2),
-        "sol_change_24h_pct": sol_chg,
+        "sol_price_usd": round(sol_usd, 2) if sol_usd > 0 else None,
+        "sol_change_24h_pct": sol_chg if sol_usd > 0 else None,
         "total_spl_accounts": len(accts),
         "empty_account_count": len(empty_accounts),
         "reclaimable_sol": reclaim_sol,
         "reclaimable_usd": reclaim_usd,
-        "empty_accounts_batch": empty_accounts[:20],
+        "empty_accounts_batch": empty_accounts[:15],
         "wallet_nft_count": len(wallet_nfts),
         "collection_count": len(collections),
         "collections": collections[:24],

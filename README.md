@@ -17,7 +17,7 @@ Built for the **CoinGecko API × Superteam Solana "Long Tail" Hackathon (Track #
 2. **DRiP / Tensor-Style Visual NFT & cNFT Triage**
    - Uses Solana DAS `getAssetsByOwner` to group NFTs & cNFTs into visual collections with real artwork thumbnails.
    - Toggle between **Cards** and **Table** views, filter by collection, and hide phishing spam drops (`Hide Spam`).
-   - Displays **Value (USD)**, **Utility** (`DRiP Music NFT`, `DRiP Collectible`, `pNFT`, `1/1 Fine Art`, `Phishing / Burn`), and color-coded on-chain **Rarity** (`Legendary`, `Rare`, `Common`).
+   - Displays **Value (USD)**, **Utility** (`DRiP Music NFT`, `DRiP Collectible`, `pNFT`, `1/1 Fine Art`, `Phishing / Burn`), and color-coded **trait-derived Rarity** (`Legendary`, `Rare`, `Common`).
    - Tap **Burn**, **Sell**, or **Keep** on any NFT, then click the **`Burn: N`**, **`Sell: N`**, or **`Keep: N`** queue buttons to filter your action list with direct **Tensor ↗** and **Solscan ↗** links.
 3. **Live Solana NFT Market Radar (CoinGecko `/nfts`)**
    - Pulls popular Solana NFT collections sorted by live 24h volume via CoinGecko Analyst API (`/nfts/list` + `/nfts/{id}`).
@@ -79,6 +79,12 @@ npm run ci
 
 ---
 
+## Seeker / Android
+
+Arcanum Crypto Alchemist is built from Solana Mobile's official `sample-react-kit-privy` web/PWA template (`npx solana-mobile@latest create --template gh:solana-mobile/templates/mobile/sample-react-kit-privy`). It runs as an installable **PWA in the Seeker browser and Chrome on Android** with **Mobile Wallet Adapter** and **Seeker Connect** for native wallet connection and transaction signing (`closeAccount` SOL rent reclaim). No standalone Android APK is packaged in this repo.
+
+---
+
 ## License
 
-MIT © 2026 Laryna Billinghurst
+Apache-2.0 (see [LICENSE](LICENSE)).
