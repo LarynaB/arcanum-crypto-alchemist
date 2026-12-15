@@ -6,11 +6,6 @@ import { useAppClient } from '@/features/core/data-access/use-app-client'
 
 import { WalletUiSeekerButton } from './ui/wallet-ui-seeker-button'
 import { WalletFeatureAccount } from './wallet-feature-account'
-import { WalletFeaturePrivySignIn } from './wallet-feature-privy-sign-in'
-import { WalletFeatureSendMemo } from './wallet-feature-send-memo'
-import { WalletFeatureSignIn } from './wallet-feature-sign-in'
-import { WalletFeatureSignMessage } from './wallet-feature-sign-message'
-import { WalletFeatureSignTransaction } from './wallet-feature-sign-transaction'
 
 /**
  * The page's content: the account card plus one card per wallet operation, or a pointer to the
@@ -49,13 +44,6 @@ export function WalletFeatureEntry() {
   return (
     <div className="flex flex-col gap-6">
       <WalletFeatureAccount account={connected.account} />
-      <div className="grid gap-6 lg:grid-cols-2">
-        <WalletFeaturePrivySignIn account={connected.account} />
-        <WalletFeatureSignIn account={connected.account} wallet={connected.wallet} />
-        <WalletFeatureSignMessage />
-        <WalletFeatureSignTransaction account={connected.account} walletName={connected.wallet.name} />
-        <WalletFeatureSendMemo />
-      </div>
     </div>
   )
 }
