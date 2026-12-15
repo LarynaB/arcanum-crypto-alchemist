@@ -79,9 +79,13 @@ npm run ci
 
 ---
 
-## Seeker / Android
+## Install on Seeker (Native Android APK)
 
-Arcanum Crypto Alchemist is built from Solana Mobile's official `sample-react-kit-privy` web/PWA template (`npx solana-mobile@latest create --template gh:solana-mobile/templates/mobile/sample-react-kit-privy`). It runs as an installable **PWA in the Seeker browser and Chrome on Android** with **Mobile Wallet Adapter** and **Seeker Connect** for native wallet connection and transaction signing (`closeAccount` SOL rent reclaim). No standalone Android APK is packaged in this repo.
+- **Download APK (GitHub Release):** **[arcanum-crypto-alchemist-v1.0.0.apk](https://github.com/LarynaB/arcanum-crypto-alchemist/releases/tag/v1.0.0-seeker)**
+- **Package:** `tech.arcanumfleet.alchemist` (`versionCode 1`), built natively from Solana Mobile's official `solana-mobile-expo-template` (`mobile/`) with **Mobile Wallet Adapter (MWA)** — no WebView, no Bubblewrap, and **zero API keys in the APK**.
+- **Sideload on Seeker / Android:** Download the APK from the release above, tap to install (allow install from unknown sources if prompted), then open **Arcanum Crypto Alchemist** and tap **Connect Seeker / MWA Wallet**.
+
+A companion web/PWA interface is also live at [https://arcanumfleet.tech/alchemist/](https://arcanumfleet.tech/alchemist/).
 
 ---
 
