@@ -1,6 +1,6 @@
 # Arcanum Crypto Alchemist
 
-> **Launch Live App:** **[https://arcanumfleet.tech/alchemist/](https://arcanumfleet.tech/alchemist/)** · **Native Android APK:** **[v1.0.0-seeker](https://github.com/LarynaB/arcanum-crypto-alchemist/releases/tag/v1.0.0-seeker)** · **Demo Video:** **[YouTube](https://youtu.be/Lsgn91xBkMA)**  
+> **Launch Live App:** **[https://arcanumfleet.tech/alchemist/](https://arcanumfleet.tech/alchemist/)** · **Native Android APK:** **[v1.0.1-seeker](https://github.com/LarynaB/arcanum-crypto-alchemist/releases/tag/v1.0.1-seeker)** · **Demo Video:** **[YouTube](https://youtu.be/Lsgn91xBkMA)**  
 > _Not financial advice. Data may be delayed. Powered by [CoinGecko API](https://www.coingecko.com/en/api)._
 
 **Turn dead NFTs & empty SPL token accounts back into pure SOL — built for Solana Seeker.**
@@ -81,8 +81,8 @@ npm run ci
 
 ## Install on Seeker (Native Android APK)
 
-- **Download APK (GitHub Release):** **[arcanum-crypto-alchemist-v1.0.0.apk](https://github.com/LarynaB/arcanum-crypto-alchemist/releases/tag/v1.0.0-seeker)**
-- **Package:** `tech.arcanumfleet.alchemist` (`versionCode 1`), built natively from Solana Mobile's official `solana-mobile-expo-template` (`mobile/`) with **Mobile Wallet Adapter (MWA)** — no WebView, no Bubblewrap, and **zero API keys in the APK**.
+- **Download APK (GitHub Release):** **[arcanum-crypto-alchemist-v1.0.1.apk](https://github.com/LarynaB/arcanum-crypto-alchemist/releases/tag/v1.0.1-seeker)**
+- **Package:** `tech.arcanumfleet.alchemist` (`versionCode 2`, Mainnet by default), built natively from Solana Mobile's official `solana-mobile-expo-template` (`mobile/`) with **Mobile Wallet Adapter (MWA)** — no WebView, no Bubblewrap, and **zero API keys in the APK**.
 - **Sideload on Seeker / Android:** Download the APK from the release above, tap to install (allow install from unknown sources if prompted), then open **Arcanum Crypto Alchemist** and tap **Connect Seeker / MWA Wallet**.
 
 A companion web/PWA interface is also live at [https://arcanumfleet.tech/alchemist/](https://arcanumfleet.tech/alchemist/).
